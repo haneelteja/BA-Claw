@@ -46,7 +46,7 @@ test("flow diagrams: create, add a shape, edit its label, save, and reload", asy
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Flow Diagram Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 25000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 25000 });
 
     const { data: projects } = await admin
       .from("project")

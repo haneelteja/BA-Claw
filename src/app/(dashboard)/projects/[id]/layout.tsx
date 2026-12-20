@@ -30,6 +30,11 @@ const NAV_ITEMS: ProjectNavItem[] = [
   { href: "settings", label: "Settings", hint: "Embedding model" },
 ];
 
+// Setup stays in the sidebar only while there is setting up left to do
+// (Requirements §3.1); an activated project reaches the same controls
+// through Members and Settings.
+const SETUP_NAV_ITEM: ProjectNavItem = { href: "setup", label: "Setup", hint: "Seed, configure, activate" };
+
 export default async function ProjectLayout({
   children,
   params,
@@ -64,7 +69,10 @@ export default async function ProjectLayout({
           <p className="mt-0.5 truncate text-xs text-muted">{project.client_name ?? "No client set"}</p>
         </div>
         <div className="mt-5">
-          <ProjectSidebarNav projectId={projectId} items={NAV_ITEMS} />
+          <ProjectSidebarNav
+            projectId={projectId}
+            items={project.status === "Setup" ? [SETUP_NAV_ITEM, ...NAV_ITEMS] : NAV_ITEMS}
+          />
         </div>
       </CollapsibleAside>
       <main className="scrollbar-thin h-full min-w-0 flex-1 overflow-y-auto">{children}</main>

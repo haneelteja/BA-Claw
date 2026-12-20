@@ -41,7 +41,7 @@ test("create a project, add a charter entry, edit it with the optimistic-concurr
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Core Flow Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 15000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 15000 });
 
     const { data: projects } = await admin
       .from("project")

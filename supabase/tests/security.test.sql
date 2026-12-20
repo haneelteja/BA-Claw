@@ -142,3 +142,83 @@ select pg_temp.chk('service_role can claim jobs', $$select * from claim_next_job
 select pg_temp.chk('service_role can promote Provisional decisions', $$update decision set status='Confirmed' where decision_id='22222222-0000-0000-0000-000000000001'$$, true);
 reset role;
 select 'INFO  window stamped on distribution: ' || (ack_window_ends_at is not null)::text from minutes_document where minutes_id='66666666-0000-0000-0000-000000000002';
+
+------------------------------------------------------------------------
+-- EPIC 1 — membership management and invitations (migration 0027)
+------------------------------------------------------------------------
+
+-- A Business Analyst is not a Lead: they can neither grant access nor see
+-- who has been offered it.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+select pg_temp.chk('BA cannot invite members', $$select invite_project_member('11111111-1111-1111-1111-111111111111','new@x.test','BusinessAnalyst')$$, false, 'Lead Business Analyst');
+select pg_temp.chk('BA cannot read invitations', $$select * from project_invitation$$, false);
+select pg_temp.chk('BA cannot write invitations directly', $$insert into project_invitation (project_id, email, role_name) values ('11111111-1111-1111-1111-111111111111','sneak@x.test','LeadBA')$$, false, 'row-level security');
+reset role;
+
+-- chk() rolls every statement back, so an invitation created by one check
+-- is gone by the next. The read test below needs one that outlives that:
+-- insert it here, as superuser, where no rollback applies.
+insert into project_invitation (project_id, email, role_name, invited_by)
+values ('11111111-1111-1111-1111-111111111111','pending@x.test','BusinessAnalyst','00000000-0000-0000-0000-00000000000a');
+
+-- A Lead can. Each check below is rolled back by chk(), so these do not
+-- leak membership into one another.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select pg_temp.chk('lead adds an existing account straight to the roster', $$select 1 where invite_project_member('11111111-1111-1111-1111-111111111111','outsider@x.test','BusinessAnalyst') = 'added'$$, true);
+select pg_temp.chk('lead inviting an unknown address records an invitation', $$select 1 where invite_project_member('11111111-1111-1111-1111-111111111111','nobody@x.test','DeliveryMember') = 'invited'$$, true);
+select pg_temp.chk('lead cannot add someone twice', $$select invite_project_member('11111111-1111-1111-1111-111111111111','ba@x.test','BusinessAnalyst')$$, false, 'already a member');
+select pg_temp.chk('invite rejects an unknown role', $$select invite_project_member('11111111-1111-1111-1111-111111111111','nobody@x.test','Superuser')$$, false, 'Unknown project role');
+select pg_temp.chk('invite rejects a malformed address', $$select invite_project_member('11111111-1111-1111-1111-111111111111','not-an-email','BusinessAnalyst')$$, false, 'valid email');
+select pg_temp.chk('lead can read invitations', $$select * from project_invitation$$, true);
+select pg_temp.chk('lead can change a member role', $$update project_member set role_name='DeliveryMember' where user_id='00000000-0000-0000-0000-00000000000b'$$, true);
+select pg_temp.chk('lead can remove a member', $$delete from project_member where user_id='00000000-0000-0000-0000-00000000000c'$$, true);
+reset role;
+
+-- An outsider cannot invite themselves in.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e'); set role authenticated;
+select pg_temp.chk('outsider cannot invite themselves', $$select invite_project_member('11111111-1111-1111-1111-111111111111','outsider@x.test','LeadBA')$$, false, 'Lead Business Analyst');
+reset role;
+
+-- New projects start in Setup, not Active (Requirements §3.1).
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e'); set role authenticated;
+select pg_temp.chk('a new project starts in Setup', $$select 1 where (create_project('N'::varchar, null::varchar, null::varchar, null::date)).status = 'Setup'$$, true);
+reset role;
+
+-- The security boundary on redemption. An auth.users row appears the moment
+-- someone submits a sign-up form, before anyone has proved they own that
+-- address -- so claiming an invitation then would hand a stranger the
+-- access meant for the real person. Redemption waits for confirmation.
+insert into project_invitation (project_id, email, role_name, invited_by)
+values ('11111111-1111-1111-1111-111111111111','invitee@x.test','BusinessAnalyst','00000000-0000-0000-0000-00000000000a');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000f','invitee@x.test');
+select case when exists (select 1 from project_member where user_id='00000000-0000-0000-0000-00000000000f')
+  then 'FAIL  unconfirmed sign-up must not claim an invitation'
+  else 'PASS  unconfirmed sign-up does not claim an invitation' end;
+
+update auth.users set email_confirmed_at = now() where id='00000000-0000-0000-0000-00000000000f';
+select case when exists (
+    select 1 from project_member
+    where user_id='00000000-0000-0000-0000-00000000000f'
+      and project_id='11111111-1111-1111-1111-111111111111'
+      and role_name='BusinessAnalyst')
+  then 'PASS  confirming the address claims the invitation at its invited role'
+  else 'FAIL  confirming the address should claim the invitation' end;
+select case when (select status from project_invitation where email='invitee@x.test') = 'Accepted'
+  then 'PASS  a claimed invitation is marked Accepted'
+  else 'FAIL  a claimed invitation should be marked Accepted' end;
+
+-- An expired invitation is dead, even to the right person.
+insert into project_invitation (project_id, email, role_name, invited_by, expires_at)
+values ('11111111-1111-1111-1111-111111111111','stale@x.test','LeadBA','00000000-0000-0000-0000-00000000000a', now() - interval '1 day');
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000aa','stale@x.test', now());
+select case when exists (select 1 from project_member where user_id='00000000-0000-0000-0000-0000000000aa')
+  then 'FAIL  an expired invitation must not be claimed'
+  else 'PASS  an expired invitation is not claimed' end;
+
+-- A revoked invitation is dead too.
+insert into project_invitation (project_id, email, role_name, invited_by, status)
+values ('11111111-1111-1111-1111-111111111111','revoked@x.test','LeadBA','00000000-0000-0000-0000-00000000000a','Revoked');
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000bb','revoked@x.test', now());
+select case when exists (select 1 from project_member where user_id='00000000-0000-0000-0000-0000000000bb')
+  then 'FAIL  a revoked invitation must not be claimed'
+  else 'PASS  a revoked invitation is not claimed' end;

@@ -33,7 +33,7 @@ test("delivery partners: priority order, auto-assignment, and fallback on declin
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Delivery Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 15000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 15000 });
 
     const { data: projects } = await admin
       .from("project")

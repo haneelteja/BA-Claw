@@ -15,7 +15,7 @@ prerequisites (Phase 0–2) land.
 
 | Phase | Epics | Status | Why this order |
 |---|---|---|---|
-| **0 — Foundations** | EPIC 0, EPIC 1 | ✅ Done | Nothing is project-scoped or persisted without this. |
+| **0 — Foundations** | EPIC 0, EPIC 1 | ✅ Done | Nothing is project-scoped or persisted without this. EPIC 1's membership UI and Project Setup lifecycle landed later, in Dec 2026 — see `BACKLOG.md` EPIC 1. |
 | **1 — Domain spine** | EPIC 2 (Charter), EPIC 3 (Capture), EPIC 15 (Email) | ✅ Done | Charter is the write-target every case type targets. Capture is the only way content enters. Email is simple and needed by Phase 2 — build it early so Phase 2 isn't blocked on it. |
 | **2 — Core workflow** | EPIC 4 (Extraction), EPIC 5 (Meeting Ingestion) | ✅ Done, live-tested | The primary, most-frequent case type. Everything else either spawns from it (Action Item, Clarification) or consumes its output (Epic Definition, Story Authoring). |
 | **3 — Spawned cases** | EPIC 6 (Action Item), EPIC 7 (Clarification Item) | ✅ Done | Directly spawned by EPIC 5's Commit stage. Can build in parallel with each other. |

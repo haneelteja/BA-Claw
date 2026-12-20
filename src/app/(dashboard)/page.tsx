@@ -66,13 +66,23 @@ export default async function WorkspacePage() {
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">
           {(projects ?? []).map((project) => (
             <li key={project.project_id}>
-              <Link href={`/projects/${project.project_id}`}>
+              <Link
+                href={
+                  project.status === "Setup"
+                    ? `/projects/${project.project_id}/setup`
+                    : `/projects/${project.project_id}`
+                }
+              >
                 <Card className="h-full transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:hover:border-indigo-800">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium">{project.project_name}</p>
                     <Badge tone={STATUS_TONE[project.status] ?? "neutral"}>{project.status}</Badge>
                   </div>
-                  <p className="mt-1 text-xs text-muted">{project.client_name ?? "No client set"}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {project.status === "Setup"
+                      ? "Setup not finished — activate it to make it live"
+                      : project.client_name ?? "No client set"}
+                  </p>
                 </Card>
               </Link>
             </li>

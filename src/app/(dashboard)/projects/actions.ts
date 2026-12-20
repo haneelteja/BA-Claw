@@ -1,15 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { logAuditEvent } from "@/lib/audit/log";
 
 /**
- * Project Setup — Initiate stage (Requirements §3.1 stage 1), with Activate
- * folded in immediately rather than as a separate confirmation screen for
- * now. Seed (document/backlog/glossary import) and the member-management
- * part of Configure are deferred until EPIC 3/9/14 exist to seed from —
- * tracked in docs/BACKLOG.md EPIC 1, not silently dropped.
+ * Project Setup — Initiate stage (Requirements §3.1 stage 1). The project
+ * is created in Setup, not Active: Seed, Configure and Activate follow on
+ * projects/[id]/setup, and until a Lead activates it the project stays out
+ * of the workspace switcher (§3.1 stage 4).
  *
  * Project + first-member creation goes through the create_project RPC
  * (migration 0007) rather than two separate inserts: a project with no
@@ -52,8 +52,14 @@ export async function createProject(formData: FormData) {
     eventType: "Created",
     targetObjectType: "Project",
     targetObjectId: project.project_id,
-    newValue: { project_name: projectName, status: "Active" },
+    newValue: { project_name: projectName, status: "Setup" },
   });
 
-  redirect(`/projects/${project.project_id}`);
+  // The project switcher lives in the (dashboard) layout, which is shared
+  // across client-side navigations and so is not re-rendered by the
+  // redirect below. Without this the new project is missing from the
+  // switcher until the next full page load.
+  revalidatePath("/", "layout");
+
+  redirect(`/projects/${project.project_id}/setup`);
 }

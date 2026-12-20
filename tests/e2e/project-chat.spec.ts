@@ -49,7 +49,7 @@ test("sidebar navigation reaches every project tab", async ({ page }) => {
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Chat Nav Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 25000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 25000 });
 
     const { data: projects } = await admin
       .from("project")
@@ -59,11 +59,13 @@ test("sidebar navigation reaches every project tab", async ({ page }) => {
     expect(projects).toHaveLength(1);
     projectId = projects![0].project_id;
 
-    // Landing on the project root is now the Chat page, with no embedding
-    // model configured yet — the composer should still render.
+    // Creating a project lands on its Setup step (Requirements §3.1), so
+    // step off it to reach the project root, which is the Chat page. No
+    // embedding model is configured yet — the composer should still render.
+    await page.goto(`/projects/${projectId}`);
     await expect(
       page.getByText("No embedding model configured for this project yet")
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 20000 });
     await expect(page.getByPlaceholder("Ask about this project…")).toBeVisible();
 
     // Action items moved out of the left nav into the always-visible right
@@ -139,7 +141,7 @@ test("document upload: ingests a supported file, rejects an unsupported one", as
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Chat Upload Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 15000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 15000 });
 
     const { data: projects } = await admin
       .from("project")
@@ -208,7 +210,7 @@ test("folder upload: ingests every supported file in the selection, skips the re
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Chat Folder Upload Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 15000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 15000 });
 
     const { data: projects } = await admin
       .from("project")
@@ -295,7 +297,7 @@ test("chat API route enforces authentication and project membership", async ({ p
     await page.getByText("+ New project").click();
     await page.fill('input[name="project_name"]', "E2E Chat Guard Project");
     await page.getByRole("button", { name: "Create project" }).click();
-    await page.waitForURL(/\/projects\/[0-9a-f-]+$/, { timeout: 15000 });
+    await page.waitForURL(/\/projects\/[0-9a-f-]+\/setup$/, { timeout: 15000 });
 
     const { data: projects } = await admin
       .from("project")

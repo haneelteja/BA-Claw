@@ -34,13 +34,14 @@ a deployable shell.
 
 ---
 
-## EPIC 1 — Identity, Projects & Membership — 🟡 partly implemented (Phase 0)
+## EPIC 1 — Identity, Projects & Membership — ✅ implemented (Phase 0, completed Dec 2026)
 
-> **Status correction (security review, Nov 2026):** project creation, RLS and
-> BYOK settings exist, but there is no UI to invite members, change roles or
-> remove members (the members page is read-only), and the Seed, Configure and
-> Activate stages of Project Setup are not built. Role rules are now enforced
-> in the database (migration 0026), not only in server actions.
+> **Status (Dec 2026):** the gaps the November security review recorded here
+> are closed. Membership is manageable from the UI, and Project Setup runs
+> the full Initiate → Seed → Configure → Activate lifecycle. Role rules are
+> enforced in the database (migrations 0026 and 0027), not only in server
+> actions. What remains unbuilt is Seed's backlog import, which belongs to
+> EPIC 14 and needs a real Agile Studio instance to import from.
 **Why:** Every object in the system is project-scoped; nothing is visible without
 membership and role.
 **Traces to:** §2 Personas, §3.1 Project Setup, `project` / `app_user` /
@@ -66,6 +67,41 @@ membership and role.
 - Per-user LLM provider settings (BYOK): provider + model + encrypted API key,
   used by every AI call site platform-wide (resolved decision, see
   `EXECUTION_PLAN.md` §3.C) — **M**
+
+**What was built (Dec 2026), and the constraints that shaped it:**
+
+- **Membership management** (`projects/[id]/members`): add by email, change
+  role, remove, plus a pending-invitation list with revoke. Lead/Administrator
+  only; everyone else still sees the read-only roster.
+- **Adding someone goes through an RPC, not a direct insert.** The blocker
+  was never the `project_member` policies — 0004 already let a Lead write
+  them. It was `app_user` visibility: 0026 narrowed SELECT to
+  yourself-or-a-coworker, so a Lead cannot look up the person they are
+  trying to add, because that person is not a coworker yet.
+  `invite_project_member()` (migration 0027) does that lookup with its own
+  privileges after checking the caller is a Lead, and returns `added` or
+  `invited`.
+- **Invitations are claimed on email confirmation, not on sign-up.** An
+  `auth.users` row appears the moment someone submits the sign-up form,
+  before anyone has proved they own that address — redeeming there would
+  hand a stranger the access meant for the real person. The trigger watches
+  `email_confirmed_at` instead (INSERT for instances where confirmation is
+  not required, UPDATE for the normal flow). Expired and revoked
+  invitations are never claimed. All four cases have regression tests.
+- **Project Setup** (`projects/[id]/setup`): Seed (document upload, glossary
+  import), Configure (members link, retention, acknowledgement window,
+  confidence threshold, Agile Studio reference) and Activate. `create_project`
+  now returns a project in `Setup`; projects that already existed keep their
+  status. Backlog import is shown as an explicitly unavailable step rather
+  than a control that does nothing — see EPIC 14.
+- **Workspace switcher** in the app header. Activated projects are its
+  content; projects still in Setup are listed under their own heading, so
+  §3.1's "available in the switcher only after activation" holds without
+  stranding whoever created one and still has to finish it.
+- Glossary import parsing is a unit-tested pure function
+  (`src/lib/projects/glossaryImport.ts`) — quoted fields, tab or comma
+  separation, header detection, case-insensitive de-duplication, column
+  truncation.
 
 ---
 
@@ -904,8 +940,10 @@ From the full-codebase security review. Every item has a regression test.
   `undici` 7.30.1 (production `npm audit` clean); CI runs the audit and the
   database tests.
 - **Database tests**: `supabase/tests/run.sh` applies every migration to a
-  plain Postgres 16 + pgvector and runs 45 role/exploit checks
-  (`security.test.sql`); 23 of the original checks fail without 0026.
+  plain Postgres 16 + pgvector and runs 63 role/exploit checks
+  (`security.test.sql`); 23 of the original checks fail without 0026. The
+  last 18 cover EPIC 1's membership and invitation rules added in 0027,
+  including that an unconfirmed sign-up cannot claim an invitation.
 
 **Still open** (not in this pass): login CSRF through attacker-supplied auth
 tokens on `/auth/confirm` (needs a "continue as …" confirmation step);
