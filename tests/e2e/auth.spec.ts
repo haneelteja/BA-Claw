@@ -14,7 +14,7 @@ function uniqueEmail(label: string): string {
 test.describe("Sign-in page", () => {
   test("renders magic link, password, and sign-up sections with a forgot-password link", async ({ page }) => {
     await page.goto("/sign-in");
-    await expect(page.getByRole("heading", { name: "BA Charter" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "BA Claw" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Magic link" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Password" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();

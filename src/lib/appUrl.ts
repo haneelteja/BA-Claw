@@ -23,7 +23,7 @@ export async function getAppBaseUrl(): Promise<string> {
     return normalizeBaseUrl(configured);
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("APP_BASE_URL is not set. Set it to the app's public URL, for example https://ba-charter.example.com.");
+    throw new Error("APP_BASE_URL is not set. Set it to the app's public URL, for example https://ba-claw.example.com.");
   }
   const headerList = await headers();
   const host = headerList.get("host") ?? "localhost:3000";

@@ -7,3 +7,4 @@ export { Field } from "./Field";
 export { Card } from "./Card";
 export { Badge } from "./Badge";
 export { PageHeader, BackLink } from "./PageHeader";
+export { Logo, ClawMark } from "./Logo";

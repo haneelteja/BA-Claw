@@ -1,4 +1,4 @@
-# BA Charter — Execution Plan
+# BA Claw — Execution Plan
 
 Companion to `docs/BACKLOG.md`. This document sequences the epics, states the
 architecture decisions the sequencing depends on, and lists every gap found

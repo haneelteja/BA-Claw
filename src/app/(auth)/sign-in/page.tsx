@@ -4,7 +4,7 @@ import {
   signInWithMagicLink,
   signUpWithPassword,
 } from "../actions";
-import { Card, Field, Input, PasswordInput, PasswordStrengthField, SubmitButton } from "@/components/ui";
+import { Card, Field, Input, Logo, PasswordInput, PasswordStrengthField, SubmitButton } from "@/components/ui";
 
 export default async function SignInPage({
   searchParams,
@@ -17,10 +17,10 @@ export default async function SignInPage({
     <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-50 via-background to-background p-6 dark:from-indigo-950/30">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
-            BA
+          <div className="mb-4 flex justify-center">
+            <Logo size="lg" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">BA Charter</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">BA Claw</h1>
           <p className="mt-1 text-sm text-muted">Sign in to continue.</p>
         </div>
 

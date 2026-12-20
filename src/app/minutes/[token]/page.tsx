@@ -3,7 +3,7 @@ import { sanitizeMinutesHtml } from "@/lib/html/sanitizeMinutes";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 import { getMinutesAckRecord, isWithinAckWindow } from "@/lib/minutes/ackToken";
 import { acknowledgeMinutes, disputeMinutesPublic } from "./actions";
-import { Badge, Card, Field, SubmitButton, Textarea } from "@/components/ui";
+import { Badge, Card, Field, Logo, SubmitButton, Textarea } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +16,10 @@ export default async function MinutesAckPage({ params }: { params: Promise<{ tok
     <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-50 via-background to-background p-6 dark:from-indigo-950/30">
       <div className="w-full max-w-xl">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
-            BA
+          <div className="mb-4 flex justify-center">
+            <Logo size="lg" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">BA Charter</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">BA Claw</h1>
         </div>
         {children}
       </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { signOut } from "../(auth)/actions";
+import { Logo } from "@/components/ui";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const supabase = await getSupabaseServerClient();
@@ -17,10 +18,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <header className="flex shrink-0 items-center justify-between border-b border-surface-border bg-surface/80 px-6 py-3 backdrop-blur-sm">
         <nav className="flex items-center gap-6 text-sm">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-[11px] font-bold text-white">
-              BA
-            </span>
-            BA Charter
+            <Logo />
+            BA Claw
           </Link>
           <Link href="/workspace" className="text-muted transition-colors hover:text-indigo-600 dark:hover:text-indigo-400">
             Workspace

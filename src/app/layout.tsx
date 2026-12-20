@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BA Charter",
+  title: "BA Claw",
   description: "Business analysis workspace — capture, charter, author, and track delivery.",
 };
 

@@ -1,8 +1,8 @@
-# BA Charter — Application Requirements
+# BA Claw — Application Requirements
 
 ## 1. Application overview
 
-BA Charter is an internal platform for Business Analysts. It ingests raw project
+BA Claw is an internal platform for Business Analysts. It ingests raw project
 communication (meeting transcripts, emails, chat), converts it into confirmed
 decisions and action items, maintains a living charter for each project, and
 produces delivery artifacts — minutes of meeting, epics, user stories and change
@@ -12,7 +12,7 @@ The platform is project-scoped. A Business Analyst may work on many projects, an
 project may have many Business Analysts. All requirement content, decisions and
 artifacts belong to exactly one project.
 
-Backlog artifacts are created and managed in Pega Agile Studio. BA Charter is the
+Backlog artifacts are created and managed in Pega Agile Studio. BA Claw is the
 authoring and reasoning layer; Agile Studio is the delivery system of record.
 
 ### Primary business goals

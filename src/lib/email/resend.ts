@@ -15,7 +15,7 @@ export interface SendEmailInput {
  */
 export async function sendEmail(input: SendEmailInput): Promise<void> {
   const resend = new Resend(requireEnv("RESEND_API_KEY"));
-  const from = process.env.RESEND_FROM_EMAIL ?? "BA Charter <notifications@resend.dev>";
+  const from = process.env.RESEND_FROM_EMAIL ?? "BA Claw <notifications@resend.dev>";
 
   const { error } = await resend.emails.send({
     from,

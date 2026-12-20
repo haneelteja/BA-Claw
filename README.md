@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BA Claw
 
-## Getting Started
+An internal platform for Business Analysts. BA Claw ingests raw project
+communication — meeting transcripts, email, documents — turns it into
+human-confirmed decisions and action items, maintains a living charter for each
+project, and produces delivery artifacts: minutes of meeting, epics, user
+stories and change impact analysis.
 
-First, run the development server:
+The governing rule: **nothing enters a project's charter without an explicit
+human confirmation event, and every published story traces back to a confirmed
+decision.** Both halves are enforced in application code and again in the
+database.
+
+- Requirements: [`Requirements/BA-Claw-Requirements.md`](Requirements/BA-Claw-Requirements.md)
+- Backlog and epic status: [`docs/BACKLOG.md`](docs/BACKLOG.md)
+- Phasing and architecture decisions: [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md)
+
+## Stack
+
+Next.js 16 (App Router, React Server Components) · Supabase (Postgres, Auth,
+Storage, pgvector) · Tailwind CSS v4 · Vercel AI SDK · Resend · deployed on
+Vercel.
+
+Almost all mutations are server actions living beside their route in an
+`actions.ts`; there are only two API routes (the cron sweep and the chat
+stream).
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the values documented there
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`.env.local` must at minimum carry the Supabase URL and keys,
+`CREDENTIAL_ENCRYPTION_KEY` (encrypts per-user LLM API keys at rest) and
+`APP_BASE_URL`. Every variable is documented inline in
+[`.env.example`](.env.example).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Each user brings their own LLM key — provider, model and API key are configured
+per user under Settings, and every AI call site resolves the model from the
+initiating user rather than a platform-wide vendor.
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run lint` | ESLint |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests (Playwright) |
+| `npm run worker` | Local-only job queue poller — see below |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Background jobs
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Extraction, embeddings, SLA and ageing sweeps, acknowledgement-window promotion
+and retention purges all run through a Postgres-backed `job_queue`. In
+production there is no standing worker: `enqueueJob()` schedules a drain via
+Vercel's `after()` on the same request, and a daily Vercel Cron hitting
+`/api/cron/sweeps` owns recurrence and acts as the safety net. `npm run worker`
+is a local development convenience only and is not run anywhere in production.
 
-## Deploy on Vercel
+## Database
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Migrations live in [`supabase/migrations/`](supabase/migrations) and apply in
+filename order. `supabase/tests/run.sh` applies every migration to a fresh
+Postgres 16 + pgvector and runs the role and exploit suite in
+`security.test.sql` — project-membership RLS, role restrictions and the
+status-transition triggers. CI runs the unit tests, lint, a production
+`npm audit` and that database suite on every push and pull request.

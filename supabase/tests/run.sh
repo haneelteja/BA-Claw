@@ -7,7 +7,7 @@
 # Needs a superuser (it creates roles). Uses the standard libpq PG* env vars.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-db="${TEST_DB:-ba_charter_test}"
+db="${TEST_DB:-ba_claw_test}"
 psql_admin=(psql -v ON_ERROR_STOP=1 -q -d postgres)
 psql_db=(psql -v ON_ERROR_STOP=1 -q -d "$db")
 

@@ -4,13 +4,13 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const STORAGE_KEYS = {
-  left: "ba-charter:left-nav-collapsed",
-  right: "ba-charter:right-panel-collapsed",
+  left: "ba-claw:left-nav-collapsed",
+  right: "ba-claw:right-panel-collapsed",
 } as const;
 
 // Dispatched after writing a toggle so useSyncExternalStore re-reads the new
 // value — localStorage writes from the same tab don't fire a "storage" event.
-const LOCAL_CHANGE_EVENT = "ba-charter:aside-collapsed-changed";
+const LOCAL_CHANGE_EVENT = "ba-claw:aside-collapsed-changed";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);

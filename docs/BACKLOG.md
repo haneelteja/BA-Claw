@@ -1,6 +1,6 @@
-# BA Charter — Product Backlog
+# BA Claw — Product Backlog
 
-Source of truth: `Requirements/BA-Charter-Requirements.md`, `ba-workbench-schema.sql`,
+Source of truth: `Requirements/BA-Claw-Requirements.md`, `ba-workbench-schema.sql`,
 `ba-workbench-integrations.yaml`, `meeting-ingestion-process.bpmn`.
 
 Target architecture: standalone Next.js (App Router) + Supabase (Postgres, Auth,
