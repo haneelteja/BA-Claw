@@ -23,6 +23,21 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      # Advisory only. The gate above is what blocks a merge; this step reports
+      # the whole tree, dev tooling included, so a critical in something like
+      # vite or vitest is visible instead of silently passing --omit=dev.
+      - name: Audit all dependencies (advisory)
+        continue-on-error: true
+        run: |
+          npm audit --audit-level=low 2>&1 | tee "$RUNNER_TEMP/audit-full.txt" || true
+          {
+            echo "### Full dependency audit (advisory)"
+            echo
+            echo '```'
+            tail -40 "$RUNNER_TEMP/audit-full.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Lint
         run: npm run lint
 
