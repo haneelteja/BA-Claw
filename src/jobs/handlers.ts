@@ -7,6 +7,7 @@ import { handleSweepDeliveryTimeout } from "./handlers/sweepDeliveryTimeout";
 import { handleSweepMeetingIngestionSla } from "./handlers/sweepMeetingIngestionSla";
 import { handleEmbedObject } from "./handlers/embedObject";
 import { handleRetentionPurge } from "./handlers/retentionPurge";
+import { handleSyncAgileStudio } from "./handlers/syncAgileStudio";
 
 type Handler = (payload: unknown) => Promise<void>;
 
@@ -21,4 +22,6 @@ export const handlers: Record<JobType, Handler> = {
   sweep_meeting_ingestion_sla: () => handleSweepMeetingIngestionSla(),
   embed_object: (payload) => handleEmbedObject(payload as JobPayloadMap["embed_object"]),
   retention_purge: () => handleRetentionPurge(),
+  sync_agile_studio: (payload) =>
+    handleSyncAgileStudio(payload as JobPayloadMap["sync_agile_studio"]),
 };

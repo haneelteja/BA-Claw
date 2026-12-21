@@ -6,6 +6,9 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { requireProjectAccess } from "@/lib/projects/access";
 import { logAuditEvent } from "@/lib/audit/log";
 import { parseGlossary } from "@/lib/projects/glossaryImport";
+import { getAgileStudioClient, isAgileStudioConfigured } from "@/lib/agileStudio/client";
+import { planBacklogImport } from "@/lib/agileStudio/backlogImport";
+import { enqueueJob } from "@/lib/jobs/enqueue";
 
 export type SetupActionResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -17,10 +20,8 @@ function failed(err: unknown): SetupActionResult {
  * Project Setup — Seed (Requirements §3.1 stage 2), glossary half.
  * Document seeding reuses uploadDocument() from the project's existing
  * upload path rather than duplicating the storage/extraction pipeline.
- * Backlog import from Agile Studio is the third input §3.1 lists; it stays
- * unbuilt until a real instance exists to import from (docs/BACKLOG.md
- * EPIC 14), and the Seed step says so rather than offering a control that
- * does nothing.
+ * Backlog import from Agile Studio is the third input §3.1 lists — see
+ * importBacklog() below.
  */
 export async function importGlossary(projectId: string, formData: FormData): Promise<SetupActionResult> {
   const raw = String(formData.get("glossary") ?? "");
@@ -211,4 +212,127 @@ export async function activateProject(projectId: string): Promise<SetupActionRes
 
   revalidatePath("/", "layout");
   redirect(`/projects/${projectId}`);
+}
+
+
+/**
+ * Project Setup — Seed (§3.1 stage 2), backlog half. Imports an Agile Studio
+ * project's existing epics and stories so a project that starts mid-flight
+ * does not begin with an empty backlog.
+ *
+ * Three deliberate constraints:
+ *
+ *  - Only the title comes across. Description, acceptance criteria and
+ *    business context are platform-owned (§8 rule 7), so they are left empty
+ *    for a BA to author rather than seeded from remote text the platform
+ *    would then own and overwrite.
+ *  - Imported rows land in Draft, not Published. Published is our workflow's
+ *    claim that a story passed our guardrails and trace-link gate (§8 rule 5),
+ *    which an imported row has not. `agile_studio_ref` records where it
+ *    already lives; publishStory() refuses to re-publish a row that has one,
+ *    so import cannot cause a duplicate remote case.
+ *  - Idempotent. Dedupe is on ref, so running it twice imports nothing the
+ *    second time (see planBacklogImport).
+ */
+export async function importBacklog(projectId: string): Promise<SetupActionResult> {
+  const supabase = await getSupabaseServerClient();
+  let actor;
+  try {
+    ({ user: actor } = await requireProjectAccess(supabase, projectId, "lead"));
+  } catch (err) {
+    return failed(err);
+  }
+
+  if (!isAgileStudioConfigured()) {
+    return {
+      ok: false,
+      error:
+        "Agile Studio is not connected. Set AGILE_STUDIO_BASE_URL (and its OAuth2 client credentials) to import a backlog.",
+    };
+  }
+
+  const { data: project, error: projectError } = await supabase
+    .from("project")
+    .select("agile_studio_ref")
+    .eq("project_id", projectId)
+    .single();
+  if (projectError) return { ok: false, error: `Failed to load project: ${projectError.message}` };
+  if (!project?.agile_studio_ref) {
+    return { ok: false, error: "Set this project's Agile Studio reference in Configure first — that is what the import reads from." };
+  }
+
+  let items;
+  try {
+    items = await getAgileStudioClient().listBacklog({ projectRef: project.agile_studio_ref });
+  } catch (err) {
+    return failed(err);
+  }
+  if (items.length === 0) {
+    return { ok: true, message: "Agile Studio returned no epics or stories for this project reference." };
+  }
+
+  // Every ref already here, from both tables — the dedupe set.
+  const [{ data: epicRows }, { data: storyRows }] = await Promise.all([
+    supabase.from("epic").select("agile_studio_ref").eq("project_id", projectId).not("agile_studio_ref", "is", null),
+    supabase.from("user_story").select("agile_studio_ref").eq("project_id", projectId).not("agile_studio_ref", "is", null),
+  ]);
+  const existingRefs = [...(epicRows ?? []), ...(storyRows ?? [])]
+    .map((row) => (row as { agile_studio_ref: string | null }).agile_studio_ref)
+    .filter((ref): ref is string => Boolean(ref));
+
+  const plan = planBacklogImport(items, existingRefs);
+
+  if (plan.epics.length > 0) {
+    const { error } = await supabase.from("epic").insert(
+      plan.epics.map((item) => ({
+        project_id: projectId,
+        title: item.title.slice(0, 300),
+        status: "Draft",
+        agile_studio_ref: item.ref,
+        created_by: actor.id,
+      }))
+    );
+    if (error) return { ok: false, error: `Failed to import epics: ${error.message}` };
+  }
+
+  if (plan.stories.length > 0) {
+    const { error } = await supabase.from("user_story").insert(
+      plan.stories.map((item) => ({
+        project_id: projectId,
+        title: item.title.slice(0, 300),
+        status: "Draft",
+        agile_studio_ref: item.ref,
+        created_by: actor.id,
+      }))
+    );
+    if (error) return { ok: false, error: `Failed to import stories: ${error.message}` };
+  }
+
+  const imported = plan.epics.length + plan.stories.length;
+  if (imported > 0) {
+    await logAuditEvent(supabase, {
+      projectId,
+      actorUserId: actor.id,
+      // "Created" rather than a new "Imported" type: audit_event's check
+      // constraint is a closed set, and what happened is that rows were
+      // created. newValue carries where they came from.
+      eventType: "Created",
+      targetObjectType: "Project",
+      targetObjectId: projectId,
+      newValue: { source: "AgileStudio", epics: plan.epics.length, stories: plan.stories.length },
+    });
+    // Populate remote status for what was just imported. A job rather than an
+    // inline loop: one HTTP call per imported item would otherwise run inside
+    // this request.
+    await enqueueJob("sync_agile_studio", { projectId });
+  }
+
+  revalidatePath(`/projects/${projectId}/setup`);
+  revalidatePath(`/projects/${projectId}/epics`);
+  revalidatePath(`/projects/${projectId}/stories`);
+
+  const parts = [`Imported ${plan.epics.length} epic(s) and ${plan.stories.length} story(ies)`];
+  if (plan.skippedExisting > 0) parts.push(`${plan.skippedExisting} already imported`);
+  if (plan.skippedDuplicate > 0) parts.push(`${plan.skippedDuplicate} listed more than once by Agile Studio`);
+  return { ok: true, message: `${parts.join(". ")}.` };
 }

@@ -10,6 +10,8 @@ import {
   updateEpic,
 } from "../actions";
 import { BackLink, Badge, Card, PageHeader, Select, SubmitButton, Textarea } from "@/components/ui";
+import { AgileStudioPanel } from "../../AgileStudioPanel";
+import { isAgileStudioConfigured } from "@/lib/agileStudio/client";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,14 @@ export default async function EpicDetailPage({
     .maybeSingle();
   if (error) throw new Error(`Failed to load epic: ${error.message}`);
   if (!epic) notFound();
+
+  // EPIC 14 read-back; see migration 0028 for why this is a separate table.
+  const { data: agileSnapshot } = await supabase
+    .from("agile_studio_snapshot")
+    .select("remote_status, remote_sprint, remote_points, fetched_at")
+    .eq("object_type", "Epic")
+    .eq("object_id", epicId)
+    .maybeSingle();
 
   const { data: links } = await supabase
     .from("trace_link")
@@ -88,7 +98,15 @@ export default async function EpicDetailPage({
       <PageHeader
         title={epic.title}
         badge={<Badge tone={STATUS_TONE[epic.status] ?? "neutral"}>{epic.status}</Badge>}
-        subtitle={epic.agile_studio_ref && `Agile Studio ref: ${epic.agile_studio_ref}`}
+      />
+
+      <AgileStudioPanel
+        projectId={projectId}
+        objectType="Epic"
+        objectId={epicId}
+        agileStudioRef={epic.agile_studio_ref}
+        snapshot={agileSnapshot ?? null}
+        configured={isAgileStudioConfigured()}
       />
 
       {epic.status === "Draft" && (

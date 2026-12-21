@@ -2,6 +2,8 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getProjectRole, isLead } from "@/lib/projects/role";
 import { setEmbeddingConfig } from "../settings-actions";
 import { Card, Field, Input, PageHeader, Select, SubmitButton } from "@/components/ui";
+import { AgileStudioSection } from "./AgileStudioSection";
+import { isAgileStudioConfigured } from "@/lib/agileStudio/client";
 
 export const dynamic = "force-dynamic";
 
@@ -72,9 +74,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         </Card>
       </section>
 
-      <p className="mt-10 text-xs text-muted">
-        Agile Studio publish uses a stub reference until a real Pega Infinity instance is connected (EPIC 14).
-      </p>
+      <AgileStudioSection projectId={projectId} configured={isAgileStudioConfigured()} />
     </main>
   );
 }

@@ -424,13 +424,24 @@ export async function publishStory(projectId: string, storyId: string) {
 
   const { data: story, error: fetchError } = await supabase
     .from("user_story")
-    .select("title, status")
+    .select("title, status, agile_studio_ref")
     .eq("user_story_id", storyId)
     .eq("project_id", projectId)
     .single();
   if (fetchError) throw new Error(`Failed to load story: ${fetchError.message}`);
   if (story.status !== "Approved") {
     throw new Error(`Cannot publish a story in status ${story.status}.`);
+  }
+
+  // An object that already carries a ref exists in Agile Studio -- either
+  // published before, or imported from there by the EPIC 1 Seed stage.
+  // Publishing again would create a second remote case for the same work,
+  // with our row pointing at only one of them. Updating the existing case is
+  // EPIC 12's Propagate stage, which is a different, approval-gated action.
+  if (story.agile_studio_ref) {
+    throw new Error(
+      `This story is already in Agile Studio as ${story.agile_studio_ref}. Publishing again would create a duplicate there.`
+    );
   }
 
   // §8 rules 3 and 5: the link must be to a Confirmed decision. Provisional

@@ -40,8 +40,9 @@ a deployable shell.
 > are closed. Membership is manageable from the UI, and Project Setup runs
 > the full Initiate → Seed → Configure → Activate lifecycle. Role rules are
 > enforced in the database (migrations 0026 and 0027), not only in server
-> actions. What remains unbuilt is Seed's backlog import, which belongs to
-> EPIC 14 and needs a real Agile Studio instance to import from.
+> actions. Seed's backlog import landed with EPIC 14 (Dec 2026); it is offered
+> once an Agile Studio instance is connected, and explains itself when one is
+> not.
 **Why:** Every object in the system is project-scoped; nothing is visible without
 membership and role.
 **Traces to:** §2 Personas, §3.1 Project Setup, `project` / `app_user` /
@@ -92,8 +93,9 @@ membership and role.
   import), Configure (members link, retention, acknowledgement window,
   confidence threshold, Agile Studio reference) and Activate. `create_project`
   now returns a project in `Setup`; projects that already existed keep their
-  status. Backlog import is shown as an explicitly unavailable step rather
-  than a control that does nothing — see EPIC 14.
+  status. Backlog import was added with EPIC 14 (Dec 2026) and reads an Agile
+  Studio project's existing epics and stories; with no instance connected the
+  step explains why rather than offering a control that does nothing.
 - **Workspace switcher** in the app header. Activated projects are its
   content; projects still in Setup are listed under their own heading, so
   §3.1's "available in the switcher only after activation" holds without
@@ -517,7 +519,7 @@ cheaply (e.g. consistent owner/status columns).
 
 ---
 
-## EPIC 14 — Agile Studio Integration — 🟡 stub + unverified real client (Phase 5)
+## EPIC 14 — Agile Studio Integration — 🟡 built, unverified against a live instance (Phase 5, extended Dec 2026)
 
 **Why:** The requirements assume this is a same-platform object reference; in
 the standalone build it's a real external integration.
@@ -556,19 +558,71 @@ the standalone build it's a real external integration.
   - Ownership boundary (§8 rule 6) already enforced in the request bodies
     themselves: `updateEpic`/`updateStory`'s payloads have no
     sprint/status/points fields to accidentally include.
-- Read status back (sprint, story points, status) for display — **not
-  built** — needs a real instance's response shape to know what to read.
-- Ownership boundary for read-back (§8 rule 7 — description/acceptance
-  criteria/business context never overwritten by a sync) — **not built**,
-  same reason: no read-back exists yet to bound.
-- Backlog import (used by EPIC 1 Seed stage) — **not built**.
+- ✅ Read status back (sprint, story points, status) for display —
+  `fetchWorkItem()` on the client, `GET /api/v1/cases/<id>`, surfaced on the
+  epic and story pages with a per-item refresh and a project-wide one that
+  queues `sync_agile_studio`. A ref the remote no longer has returns null
+  rather than throwing: a case deleted in Agile Studio is ordinary remote
+  state, not a reason to fail a page load.
+- ✅ Ownership boundary for read-back (§8 rule 7) — enforced by schema, not
+  by convention. See below; this is the part worth reading.
+- ✅ Backlog import (used by EPIC 1 Seed stage) — reads a Pega **data page**
+  (`GET /api/v1/data/<id>` → `pxResults`), because Pega exposes list
+  retrieval through data pages, not a general case-query endpoint. Dedupes
+  on ref, so it is safe to re-run.
+- 🟡 **Verification against a live instance — still open, and still the only
+  real gap.** Every item above is unit-tested against mocked responses,
+  which proves the client sends and parses what it intends to, not that an
+  instance accepts it. A Pega instance *does* exist and is configured for
+  this workspace's Pega MCP plugin (`novitates01.pegalabs.io`), but reaching
+  it needs an interactive OAuth flow, so none of the org-specific names have
+  been confirmed yet.
+
+**What the ownership boundary actually does (§8 rules 6–7).** The obvious
+implementation of read-back is extra columns on `user_story` and `epic`. That
+satisfies rule 6 but leaves rule 7 — the platform owns description,
+acceptance criteria and business context — resting on every future author
+remembering which columns a sync may touch. One careless `update()` in a sync
+path and a BA's authored text is gone, with no error and no way to notice.
+
+So remote state lives in its own table, `agile_studio_snapshot` (migration
+0028). A sync writes there and nowhere else, which makes overwriting a
+platform-owned column not a discipline problem but a different table the sync
+has no reason to open. Three things hold it in place:
+
+- The table has **no insert/update/delete policy at all** — only the
+  service-role sync path can write it. Not even a Lead can type a sprint
+  number into a field Agile Studio owns, so anything shown as remote state
+  genuinely came from the remote.
+- `supabase/tests/security.test.sql` asserts the table holds **no**
+  platform-owned column, so someone later "just adding description for
+  convenience" fails the build.
+- `toSnapshotRow()` is pure and its test asserts the exact set of keys it
+  emits, so widening the row shape fails too.
+
+Also note **which status is which**: `user_story.status` is our workflow state
+(Draft → Approved → Published), governed by our check constraint and
+transition triggers. `remote_status` is Agile Studio's, free-form because it
+is their vocabulary. Conflating them would have let a remote value either fail
+our constraint or, worse, pass it and move a story through our workflow from
+outside.
+
+**A latent bug this surfaced.** Import creates rows that already exist in
+Agile Studio, and `publishEpic`/`publishStory` did not check for an existing
+`agile_studio_ref` — so publishing an imported story would have created a
+second remote case for the same work, with our row pointing at only one of
+them. Both now refuse when a ref is already set. Updating an existing case is
+EPIC 12's Propagate stage, which is a separate, approval-gated action.
+Imported rows land in `Draft`, never `Published`: Published is our claim that
+a story passed our guardrail and trace-link gate (§8 rule 5), which an
+imported row has not.
 
 **Depends on:** EPIC 0. Pointing `getAgileStudioClient()` at a real instance
-is a one-line env var (`AGILE_STUDIO_BASE_URL`) once one exists — but the
-case type/field names in `restClient.ts` will need correcting against
-whatever that instance's actual Agile Studio case types turn out to be,
-and the remaining items above (read-back, backlog import) still need
-building once that real shape is known.
+is a one-line env var (`AGILE_STUDIO_BASE_URL`). What remains after that is
+confirming the org-specific names — epic/story case types, the backlog data
+page and its project parameter, and the status/sprint/points/title field
+names — all of which are env-configurable precisely so this is a
+configuration exercise rather than a code change.
 
 ---
 
@@ -940,7 +994,7 @@ From the full-codebase security review. Every item has a regression test.
   `undici` 7.30.1 (production `npm audit` clean); CI runs the audit and the
   database tests.
 - **Database tests**: `supabase/tests/run.sh` applies every migration to a
-  plain Postgres 16 + pgvector and runs 63 role/exploit checks
+  plain Postgres 16 + pgvector and runs 73 role/exploit checks
   (`security.test.sql`); 23 of the original checks fail without 0026. The
   last 18 cover EPIC 1's membership and invitation rules added in 0027,
   including that an unconfirmed sign-up cannot claim an invitation.

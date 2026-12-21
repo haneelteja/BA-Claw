@@ -12,6 +12,8 @@ import {
   updateStoryDetail,
 } from "../actions";
 import { StoryCheckPanel } from "./StoryCheckPanel";
+import { AgileStudioPanel } from "../../AgileStudioPanel";
+import { isAgileStudioConfigured } from "@/lib/agileStudio/client";
 import { BackLink, Badge, Card, Input, PageHeader, Select, SubmitButton, Textarea } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,15 @@ export default async function StoryDetailPage({
     .maybeSingle();
   if (error) throw new Error(`Failed to load story: ${error.message}`);
   if (!story) notFound();
+
+  // EPIC 14 read-back. A separate table, never columns on user_story, so a
+  // sync cannot reach a platform-owned field (§8 rule 7, migration 0028).
+  const { data: agileSnapshot } = await supabase
+    .from("agile_studio_snapshot")
+    .select("remote_status, remote_sprint, remote_points, fetched_at")
+    .eq("object_type", "UserStory")
+    .eq("object_id", storyId)
+    .maybeSingle();
 
   const isEditable = EDITABLE_STATUSES.includes(story.status);
 
@@ -111,11 +122,17 @@ export default async function StoryDetailPage({
           <>
             {story.actor && `As ${story.actor}, `}
             {story.goal}
-            {story.agile_studio_ref && (
-              <span className="mt-1 block text-xs">Agile Studio ref: {story.agile_studio_ref}</span>
-            )}
           </>
         }
+      />
+
+      <AgileStudioPanel
+        projectId={projectId}
+        objectType="UserStory"
+        objectId={storyId}
+        agileStudioRef={story.agile_studio_ref}
+        snapshot={agileSnapshot ?? null}
+        configured={isAgileStudioConfigured()}
       />
 
       {isEditable && (

@@ -222,3 +222,69 @@ insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-00
 select case when exists (select 1 from project_member where user_id='00000000-0000-0000-0000-0000000000bb')
   then 'FAIL  a revoked invitation must not be claimed'
   else 'PASS  a revoked invitation is not claimed' end;
+
+-- ---------------------------------------------------------------------------
+-- EPIC 14 (migration 0028): Agile Studio read-back ownership boundary.
+--
+-- §8 rule 6 gives Agile Studio status/sprint/points; rule 7 gives the platform
+-- description/acceptance criteria/business context. These assert the boundary
+-- is structural, not a convention a future author has to remember.
+-- ---------------------------------------------------------------------------
+
+-- The table itself must never gain a platform-owned column. If someone adds
+-- `description` here "for convenience", a sync could overwrite a BA's authored
+-- text with remote content; this fails the build before that can ship.
+select case when not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'agile_studio_snapshot'
+      and column_name in ('title','description','acceptance_criteria','business_value',
+                          'business_objective','assumptions','exclusions','status'))
+  then 'PASS  agile_studio_snapshot holds no platform-owned column (§8 rule 7)'
+  else 'FAIL  agile_studio_snapshot must not hold a platform-owned column' end;
+
+-- And it must still hold the three Agile Studio-owned ones, or read-back is
+-- silently storing nothing.
+select case when (
+    select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'agile_studio_snapshot'
+      and column_name in ('remote_status','remote_sprint','remote_points')) = 3
+  then 'PASS  agile_studio_snapshot holds the three Agile Studio-owned fields (§8 rule 6)'
+  else 'FAIL  agile_studio_snapshot is missing an Agile Studio-owned field' end;
+
+-- There must be no write policy at all: remote status is writable only by the
+-- service-role sync path, so nothing reachable from a browser can forge it.
+select case when not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'agile_studio_snapshot' and cmd <> 'SELECT')
+  then 'PASS  agile_studio_snapshot has no write policy, so remote status cannot be forged'
+  else 'FAIL  agile_studio_snapshot must have no insert/update/delete policy' end;
+
+insert into agile_studio_snapshot (project_id, object_type, object_id, agile_studio_ref, remote_status, remote_sprint, remote_points)
+values ('11111111-1111-1111-1111-111111111111','UserStory','33333333-0000-0000-0000-000000000003','AS-1','In Progress','Sprint 14',5);
+
+-- A member reads it; the read-only DeliveryMember included -- seeing the sprint
+-- of work they are delivering is the point of the read-back.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d'); set role authenticated;
+select pg_temp.chk('delivery can read remote Agile Studio status', $$select * from agile_studio_snapshot$$, true);
+select pg_temp.chk('delivery cannot write a remote status', $$update agile_studio_snapshot set remote_sprint='Sprint 99'$$, false);
+select pg_temp.chk('delivery cannot insert a remote status', $$insert into agile_studio_snapshot (project_id, object_type, object_id, agile_studio_ref) values ('11111111-1111-1111-1111-111111111111','Epic','44444444-0000-0000-0000-000000000001','AS-X')$$, false, 'row-level security');
+reset role;
+
+-- Not even a Lead may forge remote state: this is Agile Studio's to report.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select pg_temp.chk('lead cannot write a remote status either', $$update agile_studio_snapshot set remote_status='Done'$$, false);
+select pg_temp.chk('lead cannot insert a remote status either', $$insert into agile_studio_snapshot (project_id, object_type, object_id, agile_studio_ref) values ('11111111-1111-1111-1111-111111111111','Epic','44444444-0000-0000-0000-000000000001','AS-Y')$$, false, 'row-level security');
+reset role;
+
+-- A non-member sees nothing, like every other project-scoped table.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e'); set role authenticated;
+select pg_temp.chk('outsider cannot read remote Agile Studio status', $$select * from agile_studio_snapshot$$, false);
+reset role;
+
+-- One snapshot per object: a second sync updates rather than accumulating
+-- rows, so a story page cannot show two different sprints.
+select case when exists (
+    select 1 from pg_indexes
+    where schemaname = 'public' and tablename = 'agile_studio_snapshot' and indexdef like '%UNIQUE%object_type, object_id%')
+  then 'PASS  one snapshot per object is enforced by a unique index'
+  else 'FAIL  agile_studio_snapshot needs a unique index on (object_type, object_id)' end;

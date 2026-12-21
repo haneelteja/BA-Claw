@@ -21,7 +21,7 @@ prerequisites (Phase 0–2) land.
 | **3 — Spawned cases** | EPIC 6 (Action Item), EPIC 7 (Clarification Item) | ✅ Done | Directly spawned by EPIC 5's Commit stage. Can build in parallel with each other. |
 | **4 — Authoring prerequisites** | EPIC 9 (Guardrails), EPIC 10 (Retrieval) | ✅ Done | Needed by Story Authoring's Check stage and by Change Request Analysis. Can run in parallel with Phase 3 — no shared dependency. |
 | **5 — Delivery authoring** | EPIC 8 (Epic Definition), EPIC 11 (User Story Authoring) | ✅ Done | Consume confirmed decisions from the charter (Phase 1) and the engines from Phase 4. |
-| **6 — External publish** | EPIC 14 (Agile Studio) | 🟡 Stub only | Required by EPIC 8 and EPIC 11's Publish steps, and by EPIC 12's Propagate step. Built as a stub during Phase 5 itself rather than separately (§3.E), so Phase 5 wasn't blocked end-to-end. The real REST client (OAuth2, actual Agile Studio calls) is still deferred until a Pega Infinity instance exists. |
+| **6 — External publish** | EPIC 14 (Agile Studio) | 🟡 Built, unverified | Required by EPIC 8 and EPIC 11's Publish steps, and by EPIC 12's Propagate step. Built as a stub during Phase 5 itself rather than separately (§3.E), so Phase 5 wasn't blocked end-to-end. Dec 2026: the write client, read-back (status/sprint/points, migration 0028) and backlog import are all built and unit-tested, and the §8 rule 6–7 ownership boundary is enforced by schema rather than convention. What is still open is verification: no Pega Infinity + Agile Studio instance has been reachable, so the org-specific case type, data page and field names remain unconfirmed. All are env-configurable. |
 | **7 — Change impact** | EPIC 12 (Change Request Analysis) | ✅ Done | The most dependency-heavy case type — needs charter, trace links, retrieval, guardrail reuse, and published stories to exist first. |
 | **8 — Cross-cutting workspace** | EPIC 13 | ✅ Done | A set of views over data produced by Phases 3, 5, 7. Build last, but sketch its query shape during Phase 0 so earlier tables carry the owner/status columns it needs. |
 | **9 — Hardening & launch** | EPIC 16 (close-out pass), EPIC 17 (Retention) | ✅ Done (accessibility: partial, see docs/BACKLOG.md EPIC 16 note) | EPIC 16's checklist runs continuously per-epic, not just here — this phase is the final audit that nothing was skipped. |
@@ -130,11 +130,25 @@ schema), tunable later without a schema change.
 
 ### E. Agile Studio instance — **build against a stub**
 
-No real Pega Infinity instance exists yet. EPIC 14 ships with a stub client
-(same interface, mocked responses) so Phase 5/6 Publish steps aren't
-blocked. Swap in real OAuth client-credentials once an instance is
-provisioned — isolated to EPIC 14's client implementation, no call-site
-changes needed elsewhere.
+No real Pega Infinity instance has been reachable from this codebase. EPIC 14
+ships with a stub client (same interface, mocked responses) so Phase 5/6
+Publish steps aren't blocked. Swap in real OAuth client-credentials once an
+instance is provisioned — isolated to EPIC 14's client implementation, no
+call-site changes needed elsewhere.
+
+**Dec 2026 revision.** The stub is no longer all there is: the real client now
+covers publish, update, read-back and backlog listing, and the stub stays the
+default only while `AGILE_STUDIO_BASE_URL` is unset. The decision this section
+records has held up in one respect worth naming — because the boundary was an
+interface from the start, adding the read half touched no call site, and the
+remaining risk is confined to names (case types, data page, fields) rather
+than to shape. Those are env-configurable, so the open work is a configuration
+exercise against a live instance, not a rewrite.
+
+One thing the stub deliberately does *not* do is invent status, sprint or
+points. A fabricated sprint renders on a story page exactly like a real one,
+and a BA has no way to tell them apart; an honest "not read back yet" is worth
+more than a plausible lie.
 
 ### F. Email provider — **Resend**
 

@@ -12,7 +12,8 @@ export type JobType =
   | "sweep_delivery_timeout"
   | "sweep_meeting_ingestion_sla"
   | "promote_provisional_decisions"
-  | "retention_purge";
+  | "retention_purge"
+  | "sync_agile_studio";
 
 export interface JobPayloadMap {
   extract_candidates: { projectId: string; interactionId: string; userId: string };
@@ -38,4 +39,6 @@ export interface JobPayloadMap {
   sweep_meeting_ingestion_sla: Record<string, never>;
   promote_provisional_decisions: { projectId: string; interactionId: string; minutesId: string };
   retention_purge: Record<string, never>;
+  /** EPIC 14 read-back: refresh remote status for one project's published epics and stories. */
+  sync_agile_studio: { projectId: string };
 }

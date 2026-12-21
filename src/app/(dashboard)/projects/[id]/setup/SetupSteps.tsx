@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { Badge, Button, Card, Field, Input, SubmitButton, Textarea } from "@/components/ui";
 import { uploadDocument } from "../documents-actions";
-import { activateProject, importGlossary, saveProjectConfiguration, type SetupActionResult } from "./actions";
+import {
+  activateProject,
+  importBacklog,
+  importGlossary,
+  saveProjectConfiguration,
+  type SetupActionResult,
+} from "./actions";
 
 function Notice({ result }: { result: SetupActionResult | null }) {
   if (!result) return null;
@@ -68,6 +74,8 @@ export interface SetupSnapshot {
   ackWindowHours: number;
   confidenceThreshold: number;
   agileStudioRef: string | null;
+  /** Whether a real Agile Studio instance is wired up; decides whether the backlog import is offered or explained. */
+  agileStudioConfigured: boolean;
 }
 
 /**
@@ -83,6 +91,7 @@ export function SetupSteps({ snapshot }: { snapshot: SetupSnapshot }) {
   const [uploadResult, setUploadResult] = useState<SetupActionResult | null>(null);
   const [configResult, setConfigResult] = useState<SetupActionResult | null>(null);
   const [activateResult, setActivateResult] = useState<SetupActionResult | null>(null);
+  const [backlogResult, setBacklogResult] = useState<SetupActionResult | null>(null);
   const [isActivating, startActivating] = useTransition();
 
   const { projectId } = snapshot;
@@ -163,12 +172,38 @@ export function SetupSteps({ snapshot }: { snapshot: SetupSnapshot }) {
             <Notice result={glossaryResult} />
           </div>
 
-          <div className="rounded-lg border border-dashed border-surface-border px-3 py-2.5">
-            <p className="text-xs font-medium text-muted">Import existing backlog from Agile Studio</p>
-            <p className="mt-1 text-xs text-muted">
-              Not available yet. This needs a live Pega Agile Studio instance to import from — the
-              integration is still a stub, so there is nothing to read. Tracked as EPIC 14.
+          <div>
+            <p className="text-sm font-medium">Existing backlog</p>
+            <p className="mt-0.5 mb-2 text-xs text-muted">
+              Brings across epics and stories already in Agile Studio. Titles only — descriptions and
+              acceptance criteria stay yours to write (§8 rule 7). Safe to run twice; anything already here
+              is skipped.
             </p>
+            {snapshot.agileStudioConfigured ? (
+              <form
+                action={() => {
+                  setBacklogResult(null);
+                  startActivating(async () => setBacklogResult(await importBacklog(projectId)));
+                }}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <SubmitButton size="sm" pendingLabel="Importing…" disabled={!snapshot.agileStudioRef}>
+                    Import backlog
+                  </SubmitButton>
+                  <span className="text-xs text-muted">
+                    {snapshot.agileStudioRef
+                      ? `Reads Agile Studio project ${snapshot.agileStudioRef}`
+                      : "Set this project's Agile Studio reference in Configure below first."}
+                  </span>
+                </div>
+              </form>
+            ) : (
+              <p className="rounded-lg border border-dashed border-surface-border px-3 py-2.5 text-xs text-muted">
+                No Agile Studio instance is connected, so there is no backlog to read. Set
+                AGILE_STUDIO_BASE_URL and its OAuth2 client credentials to enable this.
+              </p>
+            )}
+            <Notice result={backlogResult} />
           </div>
         </div>
       </Step>

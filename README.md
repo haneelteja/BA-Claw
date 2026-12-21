@@ -57,8 +57,9 @@ initiating user rather than a platform-wide vendor.
 
 ## Background jobs
 
-Extraction, embeddings, SLA and ageing sweeps, acknowledgement-window promotion
-and retention purges all run through a Postgres-backed `job_queue`. In
+Extraction, embeddings, SLA and ageing sweeps, acknowledgement-window promotion,
+Agile Studio status read-back and retention purges all run through a
+Postgres-backed `job_queue`. In
 production there is no standing worker: `enqueueJob()` schedules a drain via
 Vercel's `after()` on the same request, and a daily Vercel Cron hitting
 `/api/cron/sweeps` owns recurrence and acts as the safety net. `npm run worker`

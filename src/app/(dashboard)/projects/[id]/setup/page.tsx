@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { isAgileStudioConfigured } from "@/lib/agileStudio/client";
 import { getProjectRole, isLead } from "@/lib/projects/role";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { SetupSteps } from "./SetupSteps";
@@ -66,6 +67,7 @@ export default async function ProjectSetupPage({ params }: { params: Promise<{ i
             ackWindowHours: project.mom_ack_window_hours ?? 48,
             confidenceThreshold: Number(project.confidence_threshold ?? 0.8),
             agileStudioRef: project.agile_studio_ref,
+            agileStudioConfigured: isAgileStudioConfigured(),
           }}
         />
       )}
