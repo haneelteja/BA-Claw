@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { requireProjectAccess } from "@/lib/projects/access";
-import { isAgileStudioConfigured } from "@/lib/agileStudio/client";
+import { isAgileStudioConfigured, missingAgileStudioEnv } from "@/lib/agileStudio/client";
 import { syncProjectFromAgileStudio, type SyncObjectType } from "@/lib/agileStudio/sync";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 
 export type AgileStudioActionResult = { ok: true; message: string } | { ok: false; error: string };
 
-const NOT_CONNECTED =
-  "Agile Studio is not connected. Set AGILE_STUDIO_BASE_URL (and its OAuth2 client credentials) to read status back.";
+/** Names the variables still missing, so an operator does not have to guess which half of the setup is incomplete. */
+function notConnected(): string {
+  return `Agile Studio is not connected — still missing ${missingAgileStudioEnv().join(", ")}.`;
+}
 
 /**
  * §6 Outbound "read status back", for one object, on demand.
@@ -34,7 +36,7 @@ export async function refreshAgileStudioStatus(
     return { ok: false, error: err instanceof Error ? err.message : "Something went wrong." };
   }
 
-  if (!isAgileStudioConfigured()) return { ok: false, error: NOT_CONNECTED };
+  if (!isAgileStudioConfigured()) return { ok: false, error: notConnected() };
 
   let result;
   try {
@@ -70,7 +72,7 @@ export async function refreshProjectFromAgileStudio(projectId: string): Promise<
     return { ok: false, error: err instanceof Error ? err.message : "Something went wrong." };
   }
 
-  if (!isAgileStudioConfigured()) return { ok: false, error: NOT_CONNECTED };
+  if (!isAgileStudioConfigured()) return { ok: false, error: notConnected() };
 
   await enqueueJob("sync_agile_studio", { projectId });
   return { ok: true, message: "Refreshing every published epic and story in the background." };

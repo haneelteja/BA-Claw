@@ -65,9 +65,32 @@ class StubAgileStudioClient implements AgileStudioClient {
   }
 }
 
-/** True when a real instance is configured; the UI uses this to explain why read-back is unavailable. */
+/**
+ * Every variable the real client needs before it can make a single call.
+ * Checking all four, rather than just the base URL, is what keeps a
+ * half-finished setup from being worse than no setup: someone pasting an
+ * instance URL in before the OAuth client registration exists would
+ * otherwise switch every publish over to a client that throws "Missing
+ * required environment variable: AGILE_STUDIO_CLIENT_ID" on the first
+ * token request -- a working feature replaced by a hard failure, by adding
+ * one line to .env. With all four required, an incomplete setup simply
+ * stays on the stub and the UI keeps saying so.
+ */
+const REQUIRED_ENV = [
+  "AGILE_STUDIO_BASE_URL",
+  "AGILE_STUDIO_TOKEN_URL",
+  "AGILE_STUDIO_CLIENT_ID",
+  "AGILE_STUDIO_CLIENT_SECRET",
+] as const;
+
+/** True when a real instance is fully configured; the UI uses this to explain why read-back is unavailable. */
 export function isAgileStudioConfigured(): boolean {
-  return Boolean(process.env.AGILE_STUDIO_BASE_URL);
+  return REQUIRED_ENV.every((name) => Boolean(process.env[name]));
+}
+
+/** Which of the required variables are still missing, for an operator-facing message. */
+export function missingAgileStudioEnv(): string[] {
+  return REQUIRED_ENV.filter((name) => !process.env[name]);
 }
 
 export function getAgileStudioClient(): AgileStudioClient {

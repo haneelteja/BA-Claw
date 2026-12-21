@@ -6,7 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { requireProjectAccess } from "@/lib/projects/access";
 import { logAuditEvent } from "@/lib/audit/log";
 import { parseGlossary } from "@/lib/projects/glossaryImport";
-import { getAgileStudioClient, isAgileStudioConfigured } from "@/lib/agileStudio/client";
+import { getAgileStudioClient, isAgileStudioConfigured, missingAgileStudioEnv } from "@/lib/agileStudio/client";
 import { planBacklogImport } from "@/lib/agileStudio/backlogImport";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 
@@ -246,8 +246,7 @@ export async function importBacklog(projectId: string): Promise<SetupActionResul
   if (!isAgileStudioConfigured()) {
     return {
       ok: false,
-      error:
-        "Agile Studio is not connected. Set AGILE_STUDIO_BASE_URL (and its OAuth2 client credentials) to import a backlog.",
+      error: `Agile Studio is not connected — still missing ${missingAgileStudioEnv().join(", ")}.`,
     };
   }
 
